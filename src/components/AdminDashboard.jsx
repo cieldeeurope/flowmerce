@@ -19,6 +19,7 @@ import {
    fetchScheduledSites,
    fetchSchedules,
    runSchedules,
+   sendCollectionNotification,
 } from "@/lib/schedules";
 
 const tabs = [
@@ -2052,6 +2053,8 @@ export default function AdminDashboard() {
    const [loadingSchedules, setLoadingSchedules] = useState(false);
    const [activeRunRequestCount, setActiveRunRequestCount] = useState(0);
    const [deletingSchedules, setDeletingSchedules] = useState(false);
+   const [sendingCollectionNotification, setSendingCollectionNotification] =
+      useState("");
    const [scheduleMessage, setScheduleMessage] = useState({
       tone: "neutral",
       text: "",
@@ -2479,6 +2482,35 @@ export default function AdminDashboard() {
       setSelectedScheduleIds((current) =>
          current.length === schedules.length ? [] : schedules.map((item) => item.id),
       );
+   };
+
+   const handleSendCollectionNotification = async (type) => {
+      if (!selectedCustomId || !selectedAccountPlatform || sendingCollectionNotification) {
+         return;
+      }
+      const label = type === "started" ? "시작" : "종료";
+      const customId = selectedCustomId;
+      const accountPlatform = selectedAccountPlatform;
+      if (!window.confirm(
+         `${customId} 고객의 등록된 전화번호로 ${accountPlatform} 수집 ${label} 알림톡을 보낼까요?`,
+      )) {
+         return;
+      }
+
+      setSendingCollectionNotification(type);
+      try {
+         const result = await sendCollectionNotification({ customId, accountPlatform, type });
+         setScheduleMessage({
+            tone: result.sent ? "success" : "error",
+            text: result.message,
+         });
+         window.alert(result.message);
+      } catch (error) {
+         setScheduleMessage({ tone: "error", text: error.message });
+         window.alert(error.message);
+      } finally {
+         setSendingCollectionNotification("");
+      }
    };
 
    const handleRunSchedules = () => {
@@ -3096,6 +3128,26 @@ export default function AdminDashboard() {
                            active={activeScheduleSubtab === tab.id}
                            onClick={() => setActiveScheduleSubtab(tab.id)}
                         />
+                     ))}
+                     {[
+                        { type: "started", label: "시작 알림톡" },
+                        { type: "completed", label: "종료 알림톡" },
+                     ].map(({ type, label }) => (
+                        <button
+                           key={type}
+                           type="button"
+                           onClick={() => handleSendCollectionNotification(type)}
+                           disabled={
+                              !selectedCustomId ||
+                              !selectedAccountPlatform ||
+                              Boolean(sendingCollectionNotification)
+                           }
+                           className="rounded-lg border border-zinc-300 bg-white px-4 py-3 text-sm text-zinc-700 shadow-sm hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                           {sendingCollectionNotification === type
+                              ? "알림톡 요청 중..."
+                              : label}
+                        </button>
                      ))}
                   </div>
 

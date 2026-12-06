@@ -2,6 +2,20 @@ import { getAdminAuthHeaders, getApiBaseUrl, signOutAdmin } from "@/lib/auth";
 
 const API_BASE_URL = getApiBaseUrl();
 
+export async function sendCollectionNotification({ customId, accountPlatform, type }) {
+   if (!customId || !accountPlatform || !["started", "completed"].includes(type)) {
+      throw new Error("예약 customId와 accountPlatform을 선택해주세요.");
+   }
+
+   const response = await fetch(`${API_BASE_URL}/schedule/notify-collection-${type}`, {
+      method: "POST",
+      headers: getAdminAuthHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ customId, accountPlatform }),
+   });
+
+   return parseApiResponse(response);
+}
+
 async function parseApiResponse(response, options = {}) {
    const data = await response.json().catch(() => ({}));
 
