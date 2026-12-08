@@ -10,9 +10,19 @@ export const highEndSites = [
    "Berluti",
 ];
 
-export const coreSourcingSites = [
+export const boutiqueSites = [
    "Farfetch",
    "Cettire",
+   "24S",
+   "Mytheresa",
+   "BROWNS",
+   "GIGLIO.COM",
+   "TheDoubleF",
+   "Club21",
+];
+
+export const coreSourcingSites = [
+   ...boutiqueSites,
    "Prada",
    "YSL",
    "Burberry",

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchUserProfile, getSession, updateSessionData } from "@/lib/auth";
-import { coreSourcingSites, highEndSites } from "@/lib/pricingData";
+import { boutiqueSites, coreSourcingSites, highEndSites } from "@/lib/pricingData";
 import {
    createWorkspaceSchedule,
    deleteWorkspaceMapping,
@@ -87,6 +87,12 @@ function normalizePlatformTargets(targets = []) {
 const SITE_LABELS = {
    Farfetch: "파페치",
    Cettire: "세타이어",
+   "24S": "24S",
+   Mytheresa: "마이테레사",
+   BROWNS: "브라운스",
+   "GIGLIO.COM": "질리오",
+   TheDoubleF: "더블에프",
+   Club21: "클럽21",
    YSL: "생로랑",
    Prada: "프라다",
    Lv: "루이비통",
@@ -199,6 +205,12 @@ const PROGRAM_SITE_ORDER = [
    "Etro",
    "YSL",
    "Dior",
+   "24S",
+   "Mytheresa",
+   "BROWNS",
+   "GIGLIO.COM",
+   "TheDoubleF",
+   "Club21",
 ];
 
 const ALL_SITES = [...new Set([...coreSourcingSites, ...highEndSites])];
@@ -884,7 +896,8 @@ export default function FlowmerceStudioPanel() {
 
    const subscribedSites = useMemo(() => {
       const rawSites = Array.isArray(session?.sites) ? session.sites.filter(Boolean) : [];
-      const allowedSites = rawSites.includes("ALL") ? ALL_SITES : rawSites.filter((site) => site !== "ALL");
+      const allowedSites = session?.plan === "enterprise" || rawSites.includes("ALL")
+         ? ALL_SITES : rawSites.filter((site) => site !== "ALL");
 
       return [...allowedSites].sort((left, right) => {
          const labelCompare = getSiteLabel(left).localeCompare(getSiteLabel(right), "ko");
@@ -895,7 +908,7 @@ export default function FlowmerceStudioPanel() {
 
          return PROGRAM_SITE_ORDER.indexOf(left) - PROGRAM_SITE_ORDER.indexOf(right);
       });
-   }, [session?.sites]);
+   }, [session?.sites, session?.plan]);
 
    const activeAccount = useMemo(
       () => accounts.find((account) => account.accountPlatform === selectedAccountPlatform) || null,
@@ -903,10 +916,9 @@ export default function FlowmerceStudioPanel() {
    );
 
    const hasAll = useMemo(() => Array.isArray(session?.sites) && session.sites.includes("ALL"), [session?.sites]);
-   const hasFarfetch = hasAll || subscribedSites.includes("Farfetch");
    const hasCettire = hasAll || subscribedSites.includes("Cettire");
 
-   const canSaveAndLoadDesigners = hasFarfetch || hasCettire;
+   const canSaveAndLoadDesigners = hasAll || boutiqueSites.some((site) => subscribedSites.includes(site));
    const canFilter = hasCettire;
 
    const selectedMallCategory = useMemo(
@@ -1272,7 +1284,7 @@ export default function FlowmerceStudioPanel() {
                ),
             ];
 
-            if (requestBrand === "Farfetch" || requestBrand === "Cettire") {
+            if (boutiqueSites.includes(requestBrand)) {
                requests.push(fetchWorkspaceDesignerOptions(requestBrand));
             } else {
                requests.push(Promise.resolve([]));
@@ -1595,7 +1607,7 @@ export default function FlowmerceStudioPanel() {
    }, []);
 
    const allowMultipleSourceSelection =
-      selectedBrand === "Farfetch" || selectedBrand === "Cettire";
+      boutiqueSites.includes(selectedBrand);
    const canRefreshMallCategoryButton =
       String(session?.customId || "").trim() === "bcm499";
 
@@ -2143,10 +2155,10 @@ export default function FlowmerceStudioPanel() {
          return;
       }
 
-      if (selectedBrand !== "Farfetch" && selectedBrand !== "Cettire") {
+      if (!boutiqueSites.includes(selectedBrand)) {
          setCollectionMessage({
             tone: "error",
-            text: "디자이너 저장은 Farfetch 또는 Cettire에서만 사용할 수 있습니다.",
+            text: "디자이너 저장은 부티끄 사이트에서만 사용할 수 있습니다.",
          });
          return;
       }
@@ -2353,6 +2365,21 @@ export default function FlowmerceStudioPanel() {
                   }),
                ),
             );
+         } else if (boutiqueSites.includes(selectedBrand)) {
+            const selectedSources = sourceCategories.filter((item) => selectedSourceKeys.includes(item.key));
+            if (!selectedSources.length) throw new Error("소싱 카테고리를 먼저 선택해 주세요.");
+            const designers = designerItems.filter((item) => selectedDesignerKeys.includes(item.key)).map((item) => item.name);
+            for (const source of selectedSources) {
+               await saveWorkspaceMapping(selectedBrand, {
+                  siteUrl: source.url,
+                  categoryName: source.categoryName,
+                  godoMallCategoryCode: selectedMallCategory.categoryCode,
+                  godoMallCategoryName: selectedMallCategory.categoryName,
+                  designers,
+                  customId: session.customId,
+                  accountPlatform: selectedAccountPlatform,
+               });
+            }
          } else {
             const source = sourceCategories.find((item) => selectedSourceKeys.includes(item.key));
 
@@ -2833,10 +2860,10 @@ export default function FlowmerceStudioPanel() {
                         <>
                            <SecondaryButton
                               onClick={handleSaveDesigners}
-                              disabled={selectedBrand !== "Farfetch" && selectedBrand !== "Cettire"}
+                              disabled={!boutiqueSites.includes(selectedBrand)}
                               title={
-                                 selectedBrand !== "Farfetch" && selectedBrand !== "Cettire"
-                                    ? "Farfetch, Cettire 전용 버튼"
+                                 !boutiqueSites.includes(selectedBrand)
+                                    ? "부티끄 사이트 전용 버튼"
                                     : undefined
                               }
                            >
@@ -2844,10 +2871,10 @@ export default function FlowmerceStudioPanel() {
                            </SecondaryButton>
                            <SecondaryButton
                               onClick={handleLoadDesigners}
-                              disabled={selectedBrand !== "Farfetch" && selectedBrand !== "Cettire"}
+                              disabled={!boutiqueSites.includes(selectedBrand)}
                               title={
-                                 selectedBrand !== "Farfetch" && selectedBrand !== "Cettire"
-                                    ? "Farfetch, Cettire 전용 버튼"
+                                 !boutiqueSites.includes(selectedBrand)
+                                    ? "부티끄 사이트 전용 버튼"
                                     : undefined
                               }
                            >
@@ -2869,10 +2896,8 @@ export default function FlowmerceStudioPanel() {
 
                   </div>
                   <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-500">
-                     {canSaveAndLoadDesigners &&
-                     selectedBrand !== "Farfetch" &&
-                     selectedBrand !== "Cettire" ? (
-                        <span>저장, 불러오기는 Farfetch, Cettire 전용 버튼입니다.</span>
+                     {canSaveAndLoadDesigners && !boutiqueSites.includes(selectedBrand) ? (
+                        <span>저장, 불러오기는 부티끄 사이트 전용 버튼입니다.</span>
                      ) : null}
                      {canFilter && selectedBrand !== "Cettire" ? (
                         <span>필터링은 Cettire 전용 버튼입니다.</span>
@@ -3088,7 +3113,7 @@ export default function FlowmerceStudioPanel() {
                            selectedKeys={selectedDesignerKeys}
                            onToggle={toggleSelection(setSelectedDesignerKeys)}
                            emptyText={
-                              selectedBrand === "Farfetch" || selectedBrand === "Cettire"
+                              boutiqueSites.includes(selectedBrand)
                                  ? "디자이너 목록이 아직 없습니다."
                                  : "부티끄 쇼핑몰 전용 입니다."
                            }

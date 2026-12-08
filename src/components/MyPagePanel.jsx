@@ -13,7 +13,7 @@ import {
    updateSessionData,
    validatePassword,
 } from "@/lib/auth";
-import { coreSourcingSites, highEndSites, plans } from "@/lib/pricingData";
+import { boutiqueSites, coreSourcingSites, highEndSites, plans } from "@/lib/pricingData";
 import {
    calculateRemainingDays,
    calculateUpgradePayment,
@@ -26,7 +26,6 @@ import {
 import { CheckIcon } from "./icons/CheckIcon";
 import TossBasicPaymentButton from "./TossBasicPaymentButton";
 
-const boutiqueSites = ["Farfetch", "Cettire"];
 const kakaoChatUrl = "https://pf.kakao.com/_hPdjX/chat";
 const emptyPasswordForm = {
    currentPassword: "",
@@ -754,7 +753,7 @@ export default function MyPagePanel() {
    const currentPlanPaymentName = currentPlanMeta.label;
    const currentSiteConfig = sitePlanConfig[currentPlan] || sitePlanConfig.none;
    const currentSites = Array.isArray(account?.sites) ? account.sites : [];
-   const allSitesApplied = currentSites.includes("ALL");
+   const allSitesApplied = currentPlan === "enterprise" || currentSites.includes("ALL");
    const existingSiteGroups = splitSitesByType(currentSites);
    const siteSelectionLocked =
       currentPlan !== "enterprise" && currentSites.length > 0;

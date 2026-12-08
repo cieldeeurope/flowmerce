@@ -231,7 +231,7 @@ export async function fetchWorkspaceMallCategories(customId, accountPlatform) {
 }
 
 export async function fetchWorkspaceSourceCategories(site) {
-   const route = String(site || "").toLowerCase();
+   const route = String(site || "").toLowerCase() === "giglio.com" ? "giglio" : String(site || "").toLowerCase();
    const data = await fetchJson(`/categories/${encodeURIComponent(route)}`);
    return normalizeListResponse(data, "categories");
 }
@@ -245,11 +245,18 @@ export async function fetchWorkspaceDesignerOptions(site) {
    const normalizedSite = String(site || "").toLowerCase();
    let route = "";
 
-   if (normalizedSite === "farfetch") {
-      route = "farfetchdesigner";
-   } else if (normalizedSite === "cettire") {
-      route = "cettiredesigner";
-   } else {
+   const routes = {
+      farfetch: "farfetchdesigner",
+      cettire: "cettiredesigner",
+      "24s": "24sdesigner",
+      mytheresa: "mytheresadesigner",
+      browns: "brownsdesigner",
+      "giglio.com": "gigliodesigner",
+      thedoublef: "thedoublefdesigner",
+      club21: "club21designer",
+   };
+   route = routes[normalizedSite];
+   if (!route) {
       return [];
    }
 
@@ -274,7 +281,8 @@ export async function fetchWorkspaceCollectionMappings(site, customId, accountPl
 }
 
 export async function saveWorkspaceMapping(site, payload) {
-   const route = String(site || "").toLowerCase();
+   const route = String(site || "").toLowerCase() === "giglio.com"
+      ? "giglio" : String(site || "").toLowerCase();
    return fetchJson(`/mapping/${encodeURIComponent(route)}`, {
       method: "POST",
       headers: {
