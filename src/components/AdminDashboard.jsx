@@ -2582,15 +2582,25 @@ export default function AdminDashboard() {
          });
    };
 
-   const handleDeleteSchedules = async () => {
+   const handleDeleteSchedules = async (deleteAll = false) => {
+      if (deletingSchedules) return;
+      const targets = deleteAll ? schedules : selectedSchedules;
+      const ids = targets.filter((item) => item.status !== "running").map((item) => item.id);
+      if (!ids.length) {
+         setScheduleMessage({ tone: "error", text: "삭제할 예약이 없습니다. 실행 중인 예약은 삭제할 수 없습니다." });
+         return;
+      }
+      const scope = `${selectedCustomId} / ${selectedAccountPlatform} / ${selectedScheduleSite || "전체 사이트"}`;
+      if (!window.confirm(`${scope}\n${deleteAll ? "현재 목록 전체" : "선택한"} 예약 ${ids.length}개를 삭제할까요?\n예약만 삭제하며 등록된 상품은 유지됩니다. 실행 중이거나 실행 요청된 예약은 제외됩니다.`)) return;
       setScheduleMessage({ tone: "neutral", text: "" });
       setDeletingSchedules(true);
 
       try {
-         await deleteSchedules(selectedScheduleIds);
+         const result = await deleteSchedules(ids);
+         if (result.success === false) throw new Error(result.message || "예약 삭제에 실패했습니다.");
          setScheduleMessage({
             tone: "success",
-            text: "선택한 완료 예약을 삭제했습니다.",
+            text: result.message || `예약 ${result.count ?? ids.length}개를 삭제했습니다.`,
          });
          setSelectedScheduleIds([]);
          const items = await fetchSchedules(
@@ -2616,7 +2626,7 @@ export default function AdminDashboard() {
             tone: "error",
             text:
                error.message ||
-               "완료 예약 삭제에 실패했습니다. 서버 상태를 확인해주세요.",
+               "예약 삭제에 실패했습니다. 서버 상태를 확인해주세요.",
          });
       } finally {
          setDeletingSchedules(false);
@@ -3117,7 +3127,7 @@ export default function AdminDashboard() {
                <section className="rounded-lg border border-zinc-200 bg-white p-7 pb-32 shadow-sm">
                   <SectionHeader
                      title="수집 예약 실행"
-                     description="실행 대상 예약과 완료된 예약을 분리해서 보고, 완료 목록에서는 선택 삭제까지 할 수 있습니다."
+                     description="실행 대상과 완료 목록에서 예약을 선택 삭제할 수 있습니다. 전체삭제는 현재 고객·작업계정·사이트의 표시된 목록에 적용됩니다."
                   />
 
                   <div className="mt-6 flex flex-wrap gap-2">
@@ -3376,10 +3386,30 @@ export default function AdminDashboard() {
 
                         <div className="flex flex-wrap items-center gap-3">
                            {activeScheduleSubtab === "active" && (
+                              <>
+                                 <button
+                                    type="button"
+                                    onClick={() => handleDeleteSchedules(true)}
+                                    disabled={deletingSchedules || loadingSchedules || schedules.length === 0}
+                                    className="inline-flex items-center justify-center rounded-lg border border-red-300 bg-white px-5 py-3 text-sm font-medium text-red-700 shadow-sm transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-70"
+                                 >
+                                    전체삭제
+                                 </button>
+                                 <button
+                                    type="button"
+                                    onClick={() => handleDeleteSchedules()}
+                                    disabled={deletingSchedules || loadingSchedules || selectedScheduleIds.length === 0}
+                                    className="inline-flex items-center justify-center rounded-lg border border-red-700 bg-red-600 px-5 py-3 text-sm font-medium text-white shadow-sm transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-70"
+                                 >
+                                    {deletingSchedules ? "삭제 요청 중..." : "선택한 예약 삭제"}
+                                 </button>
+                              </>
+                           )}
+                           {activeScheduleSubtab === "active" && (
                               <button
                                  type="button"
                                  onClick={handleRunVisibleSchedules}
-                                 disabled={schedules.length === 0}
+                                 disabled={deletingSchedules || schedules.length === 0}
                                  className="inline-flex items-center justify-center rounded-lg border border-zinc-300 bg-white px-5 py-3 text-sm font-medium text-zinc-800 shadow-sm transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-70"
                               >
                                  전체실행
@@ -3389,7 +3419,7 @@ export default function AdminDashboard() {
                               <button
                                  type="button"
                                  onClick={handleRunSchedules}
-                                 disabled={selectedScheduleIds.length === 0}
+                                 disabled={deletingSchedules || selectedScheduleIds.length === 0}
                                  className="inline-flex items-center justify-center rounded-lg border border-emerald-700 bg-emerald-600 px-5 py-3 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-70"
                               >
                                  {activeRunRequestCount > 0
@@ -3399,7 +3429,7 @@ export default function AdminDashboard() {
                            ) : (
                               <button
                                  type="button"
-                                 onClick={handleDeleteSchedules}
+                                 onClick={() => handleDeleteSchedules()}
                                  disabled={
                                     deletingSchedules || selectedScheduleIds.length === 0
                                  }

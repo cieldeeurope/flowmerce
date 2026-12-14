@@ -2369,6 +2369,7 @@ export default function FlowmerceStudioPanel() {
             const selectedSources = sourceCategories.filter((item) => selectedSourceKeys.includes(item.key));
             if (!selectedSources.length) throw new Error("소싱 카테고리를 먼저 선택해 주세요.");
             const designers = designerItems.filter((item) => selectedDesignerKeys.includes(item.key)).map((item) => item.name);
+            if (!designers.length) throw new Error("수집할 브랜드를 먼저 선택해 주세요.");
             for (const source of selectedSources) {
                await saveWorkspaceMapping(selectedBrand, {
                   siteUrl: source.url,
