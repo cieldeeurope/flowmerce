@@ -834,6 +834,7 @@ export default function FlowmerceStudioPanel() {
    const [collectionCategories, setCollectionCategories] = useState([]);
 
    const [selectedDesignerKeys, setSelectedDesignerKeys] = useState([]);
+   const [designerSelectionAction, setDesignerSelectionAction] = useState("");
    const [selectedSourceKeys, setSelectedSourceKeys] = useState([]);
    const [selectedMallKey, setSelectedMallKey] = useState("");
    const [selectedMappedKeys, setSelectedMappedKeys] = useState([]);
@@ -918,7 +919,7 @@ export default function FlowmerceStudioPanel() {
    const hasAll = useMemo(() => Array.isArray(session?.sites) && session.sites.includes("ALL"), [session?.sites]);
    const hasCettire = hasAll || subscribedSites.includes("Cettire");
 
-   const canSaveAndLoadDesigners = hasAll || boutiqueSites.some((site) => subscribedSites.includes(site));
+   const canSaveAndLoadDesigners = boutiqueSites.includes(selectedBrand) || hasAll || boutiqueSites.some((site) => subscribedSites.includes(site));
    const canFilter = hasCettire;
 
    const selectedMallCategory = useMemo(
@@ -2151,7 +2152,7 @@ export default function FlowmerceStudioPanel() {
    }, [selectedAccountPlatform, selectedBrand, session?.customId]);
 
    const handleSaveDesigners = useCallback(async () => {
-      if (!session?.customId || !selectedAccountPlatform || !selectedBrand) {
+      if (designerSelectionAction || loadingCollection || !session?.customId || !selectedAccountPlatform || !boutiqueSites.includes(selectedBrand)) {
          return;
       }
 
@@ -2169,6 +2170,12 @@ export default function FlowmerceStudioPanel() {
             ? selectedItems.map((item) => item.code)
             : selectedItems.map((item) => item.name);
 
+      const requestContext = { customId: session.customId, accountPlatform: selectedAccountPlatform, brand: selectedBrand };
+      const isCurrentContext = () => {
+         const current = collectionWorkspaceContextRef.current;
+         return current.customId === requestContext.customId && current.accountPlatform === requestContext.accountPlatform && current.brand === requestContext.brand;
+      };
+      setDesignerSelectionAction("save");
       try {
          await saveWorkspaceSelectedDesigners({
             designerNames,
@@ -2177,15 +2184,19 @@ export default function FlowmerceStudioPanel() {
             accountPlatform: selectedAccountPlatform,
          });
 
+         if (!isCurrentContext()) return;
          setCollectionMessage({
             tone: "success",
-            text: "선택한 디자이너를 저장했습니다.",
+            text: `${selectedBrand} 브랜드 ${designerNames.length}개를 저장했습니다. (${session.customId} / ${selectedAccountPlatform})`,
          });
       } catch (error) {
+         if (!isCurrentContext()) return;
          setCollectionMessage({
             tone: "error",
             text: error.message || "디자이너를 저장하지 못했습니다.",
          });
+      } finally {
+         setDesignerSelectionAction("");
       }
    }, [
       designerItems,
@@ -2193,13 +2204,21 @@ export default function FlowmerceStudioPanel() {
       selectedBrand,
       selectedDesignerKeys,
       session?.customId,
+      designerSelectionAction,
+      loadingCollection,
    ]);
 
    const handleLoadDesigners = useCallback(async () => {
-      if (!session?.customId || !selectedAccountPlatform || !selectedBrand) {
+      if (designerSelectionAction || loadingCollection || !session?.customId || !selectedAccountPlatform || !boutiqueSites.includes(selectedBrand)) {
          return;
       }
 
+      const requestContext = { customId: session.customId, accountPlatform: selectedAccountPlatform, brand: selectedBrand };
+      const isCurrentContext = () => {
+         const current = collectionWorkspaceContextRef.current;
+         return current.customId === requestContext.customId && current.accountPlatform === requestContext.accountPlatform && current.brand === requestContext.brand;
+      };
+      setDesignerSelectionAction("load");
       try {
          const savedValues = await loadWorkspaceSelectedDesigners(
             selectedBrand,
@@ -2207,31 +2226,38 @@ export default function FlowmerceStudioPanel() {
             selectedAccountPlatform,
          );
 
-         const savedSet = new Set(savedValues);
+         if (!isCurrentContext()) return;
+         const normalize = (value) => String(value || "").normalize("NFKD").toLocaleLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+         const savedSet = new Set(savedValues.map(normalize));
          const nextSelectedKeys = designerItems
             .filter((item) =>
-               selectedBrand === "Farfetch"
-                  ? savedSet.has(item.code)
-                  : savedSet.has(item.name),
+               savedSet.has(normalize(item.code)) || savedSet.has(normalize(item.name)),
             )
             .map((item) => item.key);
 
          setSelectedDesignerKeys(nextSelectedKeys);
          setCollectionMessage({
             tone: "success",
-            text: "저장된 디자이너 선택을 불러왔습니다.",
+            text: savedValues.length
+               ? `${selectedBrand} 저장 브랜드 ${savedValues.length}개 중 ${nextSelectedKeys.length}개를 선택했습니다. (${session.customId} / ${selectedAccountPlatform})`
+               : `${selectedBrand}에 저장된 브랜드 선택이 없습니다. (${session.customId} / ${selectedAccountPlatform})`,
          });
       } catch (error) {
+         if (!isCurrentContext()) return;
          setCollectionMessage({
             tone: "error",
             text: error.message || "저장된 디자이너를 불러오지 못했습니다.",
          });
+      } finally {
+         setDesignerSelectionAction("");
       }
    }, [
       designerItems,
       selectedAccountPlatform,
       selectedBrand,
       session?.customId,
+      designerSelectionAction,
+      loadingCollection,
    ]);
 
    const handleFilterCettire = useCallback(async () => {
@@ -2861,25 +2887,25 @@ export default function FlowmerceStudioPanel() {
                         <>
                            <SecondaryButton
                               onClick={handleSaveDesigners}
-                              disabled={!boutiqueSites.includes(selectedBrand)}
+                              disabled={!boutiqueSites.includes(selectedBrand) || !selectedAccountPlatform || loadingCollection || Boolean(designerSelectionAction)}
                               title={
                                  !boutiqueSites.includes(selectedBrand)
                                     ? "부티끄 사이트 전용 버튼"
                                     : undefined
                               }
                            >
-                              저장
+                              {designerSelectionAction === "save" ? "저장 중..." : "저장"}
                            </SecondaryButton>
                            <SecondaryButton
                               onClick={handleLoadDesigners}
-                              disabled={!boutiqueSites.includes(selectedBrand)}
+                              disabled={!boutiqueSites.includes(selectedBrand) || !selectedAccountPlatform || loadingCollection || Boolean(designerSelectionAction)}
                               title={
                                  !boutiqueSites.includes(selectedBrand)
                                     ? "부티끄 사이트 전용 버튼"
                                     : undefined
                               }
                            >
-                              불러오기
+                              {designerSelectionAction === "load" ? "불러오는 중..." : "불러오기"}
                            </SecondaryButton>
                         </>
                      ) : null}
